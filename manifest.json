@@ -1,0 +1,18 @@
+{
+  "name": "World Radio",
+  "short_name": "WorldRadio",
+  "description": "A clean, compact pastel interface to stream radio channels globally.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FFFBF0",
+  "theme-color": "#5A6571",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "radio.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

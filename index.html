@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>World Radio</title>
+    <link rel="icon" type="image/png" href="radio.png">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#5A6571">
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div class="app-wrapper">
+        <div class="app-container">
+            <aside class="sidebar">
+                <div class="brand-badge-container">
+                    <div class="logo-area">
+                        <img src="radio.png" alt="World Radio Logo" class="app-logo">
+                        <h1>World Radio</h1>
+                    </div>
+                </div>
+                
+                <div class="filter-section">
+                    <h3>Continents</h3>
+                    <ul id="continent-list">
+                        <li class="active" data-continent="all">🌍 All World</li>
+                        <li data-continent="Africa">🌍 Africa</li>
+                        <li data-continent="Asia">🌍 Asia</li>
+                        <li data-continent="Europe">🌍 Europe</li>
+                        <li data-continent="North America">🌍 North America</li>
+                        <li data-continent="Oceania">🌍 Oceania</li>
+                        <li data-continent="South America">🌍 South America</li>
+                    </ul>
+                </div>
+
+                <div class="filter-section country-section">
+                    <h3>Countries</h3>
+                    <div class="search-box">
+                        <i data-lucide="search"></i>
+                        <input type="text" id="country-search" placeholder="Search countries...">
+                    </div>
+                    <ul id="country-list">
+                        <li class="loading-text">Loading countries...</li>
+                    </ul>
+                </div>
+            </aside>
+
+            <main class="main-content">
+                <header class="top-bar">
+                    <div class="view-tabs">
+                        <button id="tab-explore" class="tab active">Explore</button>
+                        <button id="tab-recent" class="tab">Recent</button>
+                        <button id="tab-favorites" class="tab">Favorites</button>
+                    </div>
+                    
+                    <div class="filter-workspace">
+                        <div id="genre-tags-container" class="genre-tags-scroll">
+                            <span class="genre-tag" data-genre="jazz">Jazz</span>
+                            <span class="genre-tag" data-genre="rock">Rock</span>
+                            <span class="genre-tag" data-genre="pop">Pop</span>
+                            <span class="genre-tag" data-genre="chill">Chill</span>
+                            <span class="genre-tag" data-genre="news">News</span>
+                        </div>
+                        <div class="search-box station-search">
+                            <i data-lucide="search"></i>
+                            <input type="text" id="station-search" placeholder="Search stations...">
+                        </div>
+                    </div>
+
+                    <button id="install-btn" class="install-button hidden">
+                        <i data-lucide="download"></i> Install
+                    </button>
+                </header>
+
+                <section class="stations-view">
+                    <h2 id="current-view-title">All Stations</h2>
+                    <div id="stations-grid" class="stations-grid">
+                        <div class="empty-state">Select a country to start streaming!</div>
+                    </div>
+                </section>
+            </main>
+
+            <footer class="player-bar">
+                <div class="now-playing">
+                    <div id="visualizer" class="visualizer-bars hidden">
+                        <div class="bar"></div>
+                        <div class="bar"></div>
+                        <div class="bar"></div>
+                        <div class="bar"></div>
+                        <div class="bar"></div>
+                        <div class="bar"></div>
+                        <div class="bar"></div>
+                        <div class="bar"></div>
+                        <div class="bar"></div>
+                    </div>
+                    <div class="station-details">
+                        <h4 id="player-name">No Station Selected</h4>
+                        <p id="player-location">Select a stream to begin</p>
+                    </div>
+                    <button id="player-fav-btn" class="player-action-btn" disabled>
+                        <i data-lucide="heart"></i>
+                    </button>
+                </div>
+
+                <div class="player-right-group">
+                    <div class="player-volume">
+                        <i data-lucide="volume-2" id="volume-icon"></i>
+                        <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.8">
+                    </div>
+
+                    <div class="player-controls">
+                        <span id="stream-status">Stopped</span>
+                        <div class="controls-row">
+                            <button id="recovery-btn" class="control-btn recovery-sub" title="Recover Stream" disabled>
+                                <i data-lucide="refresh-cw"></i>
+                            </button>
+                            <button id="play-pause-btn" class="control-btn play-main" title="Play/Pause" disabled>
+                                <i data-lucide="play" id="play-icon"></i>
+                            </button>
+                        </div>
+                        <audio id="audio-element" preload="none"></audio>
+                    </div>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
