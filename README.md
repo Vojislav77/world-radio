@@ -33,7 +33,6 @@ A clean, compact, and highly responsive Progressive Web App (PWA) designed to st
 
 ## Project Structure
 
-```text
 ├── index.html       # Application interface architecture and structural layout
 ├── styles.css       # Unified design system, grid definitions, and responsive bounds
 ├── app.js           # API routers, state controls, event listeners, and player core
@@ -78,12 +77,12 @@ python3 -m http.server 8000
 
 4. Access the workspace at http://localhost:8000.
 
-External Libraries & API Attribution
+## External Libraries & API Attribution
 
     Core Directory Indexing: Powered seamlessly by the free Radio Browser API Community Project.
 
     UI Graphic Components: Crisp vector symbols rendered responsively by Lucide Icons Open Source Engine.
 
-License
+## License
 
 This project is open-source and available under the MIT License.
