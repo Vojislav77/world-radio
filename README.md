@@ -68,15 +68,15 @@ To run this application locally, you only need a modern web browser that support
 
 1. Clone this repository to your local development environment:
 
-    git clone [https://vojislav77.github.io/world-radio/](https://vojislav77.github.io/world-radio/)
+   git clone [https://vojislav77.github.io/world-radio/](https://vojislav77.github.io/world-radio/)
 
 2. Navigate directly into the directory:
 
-    cd world-radio
+   cd world-radio
 
 3. Open index.html inside your browser of choice, or run a simple local development server using Python:
 
-    python3 -m http.server 8000
+   python3 -m http.server 8000
 
 4. Access the workspace at http://localhost:8000.
 
