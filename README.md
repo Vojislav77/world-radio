@@ -33,11 +33,11 @@ A clean, compact, and highly responsive Progressive Web App (PWA) designed to st
 
 ## Project Structure
 
-├── index.html       # Application interface architecture and structural layout
-├── styles.css       # Unified design system, grid definitions, and responsive bounds
-├── app.js           # API routers, state controls, event listeners, and player core
-├── sw.js            # Offline intercept strategy and cache management rules
-└── manifest.json    # Progressive Web Application runtime parameter configurations
+    ├── index.html       # Application interface architecture and structural layout
+    ├── styles.css       # Unified design system, grid definitions, and responsive bounds
+    ├── app.js           # API routers, state controls, event listeners, and player core
+    ├── sw.js            # Offline intercept strategy and cache management rules
+    └── manifest.json    # Progressive Web Application runtime parameter configurations
 
 ## Technical Architecture Overview
 
