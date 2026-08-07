@@ -31,6 +31,8 @@ const stationSearch = document.getElementById('station-search');
 const viewTitle = document.getElementById('current-view-title');
 const streamStatus = document.getElementById('stream-status');
 const playerFavBtn = document.getElementById('player-fav-btn');
+const installBtn = document.getElementById('install-btn');
+let deferredPrompt;
 
 async function resolveApiServer() {
     try {
@@ -160,19 +162,30 @@ function buildCards(stations) {
         const isFav = favoriteStations.includes(station.stationuuid);
         const card = document.createElement('div');
         card.className = `station-card ${isFav ? 'is-fav' : ''}`;
-        
-        card.innerHTML = `
-            <div class="card-info">
-                <h4>${station.name.trim()}</h4>
-                <p>${station.tags ? station.tags.split(',').slice(0,3).join(', ') : 'Global Stream'}</p>
-            </div>
-            <div class="card-actions">
-                <button class="card-btn fav" title="Favorite"><i data-lucide="heart" ${isFav ? 'fill="#FF007F" stroke="#FF007F"' : ''}></i></button>
-                <button class="card-btn exclude" title="Exclude"><i data-lucide="eye-off"></i></button>
-            </div>
+
+        const info = document.createElement('div');
+        info.className = 'card-info';
+
+        const nameEl = document.createElement('h4');
+        nameEl.textContent = (station.name || '').trim() || 'Untitled Station';
+
+        const tagEl = document.createElement('p');
+        tagEl.textContent = station.tags ? station.tags.split(',').slice(0,3).join(', ') : 'Global Stream';
+
+        info.appendChild(nameEl);
+        info.appendChild(tagEl);
+
+        const actions = document.createElement('div');
+        actions.className = 'card-actions';
+        actions.innerHTML = `
+            <button class="card-btn fav" title="Favorite"><i data-lucide="heart" ${isFav ? 'fill="#FF007F" stroke="#FF007F"' : ''}></i></button>
+            <button class="card-btn exclude" title="Exclude"><i data-lucide="eye-off"></i></button>
         `;
 
-        card.querySelector('.card-info').addEventListener('click', () => playStation(station));
+        card.appendChild(info);
+        card.appendChild(actions);
+
+        info.addEventListener('click', () => playStation(station));
         
         card.querySelector('.fav').addEventListener('click', (e) => {
             e.stopPropagation();
@@ -300,8 +313,14 @@ function setupAudioListeners() {
     }
 
     if (volumeSlider) {
+        audio.volume = parseFloat(volumeSlider.value);
         volumeSlider.addEventListener('input', (e) => { audio.volume = e.target.value; });
     }
+
+    audio.addEventListener('error', () => {
+        if (streamStatus) streamStatus.textContent = "Stream Error";
+        updatesPlayIcon(false);
+    });
     
     if (playerFavBtn) {
         playerFavBtn.addEventListener('click', () => {
@@ -411,28 +430,25 @@ function setupEventListeners() {
             renderCountriesList(); 
         });
     });
+
+    if (installBtn) {
+        installBtn.addEventListener('click', async () => {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            const { outcome } = await deferredPrompt.userChoice;
+            if (outcome === 'accepted') installBtn.classList.add('hidden');
+            deferredPrompt = null;
+        });
+    }
 }
 
 window.addEventListener('DOMContentLoaded', init);
-
-let deferredPrompt;
-const installBtn = document.getElementById('install-btn');
 
 window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredPrompt = e;
     if (installBtn) installBtn.classList.remove('hidden');
 });
-
-if (installBtn) {
-    installBtn.addEventListener('click', async () => {
-        if (!deferredPrompt) return;
-        deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        if (outcome === 'accepted') installBtn.classList.add('hidden');
-        deferredPrompt = null;
-    });
-}
 
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
