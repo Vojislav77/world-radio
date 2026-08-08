@@ -1,4 +1,4 @@
-const CACHE_NAME = 'global-echoes-v2';
+const CACHE_NAME = 'global-echoes-v3';
 const ASSETS = [
   './',
   './index.html',
