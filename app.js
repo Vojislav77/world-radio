@@ -414,7 +414,7 @@ function setupEventListeners() {
             
             if (stationsGrid) stationsGrid.innerHTML = '<div class="empty-state">Syncing favorites cloud index...</div>';
             try {
-                const response = await fetch(`${baseApiUrl}/stations/byuuids?uuids=${favoriteStations.join(',')}`);
+                const response = await fetch(`${baseApiUrl}/stations/byuuid?uuids=${favoriteStations.join(',')}`);
                 const stations = await response.json();
                 renderStationsGrid(stations);
             } catch(err) { if (stationsGrid) stationsGrid.innerHTML = '<div class="empty-state">Error syncing your storage cache.</div>'; }
