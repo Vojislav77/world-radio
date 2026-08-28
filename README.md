@@ -11,7 +11,7 @@ A clean, compact, and highly responsive Progressive Web App (PWA) designed to st
 
 ## Screenshot
 
-<img width="1232" height="875" alt="wr" src="https://github.com/user-attachments/assets/af0c46ae-7848-4364-a541-f0890925607c" />
+<img width="1219" height="868" alt="wr1" src="https://github.com/user-attachments/assets/7d486daf-eadd-46ee-9c56-babfde3633cf" />
 
 ---
 
@@ -42,32 +42,6 @@ The same frontend also runs as a native Linux desktop application packaged as an
 * **Stability on Linux**: GPU acceleration is disabled at startup to avoid a known ANGLE/GLES segfault with Mesa-based systems (e.g. mesa-freeworld on Fedora). The app is audio + static UI, so software rendering is imperceptible.
 * **Wayland Desktop Integration**: On first launch the app self-registers a `.desktop` entry and hicolor icons (16–512px) under `~/.local/share/`, which is what KDE Plasma (and other Wayland compositors) use to display the icon in the titlebar and taskbar. Note: do not force `--ozone-platform=x11` — that reroutes GL through ANGLE and crashes the GPU process on Mesa.
 
-## Building the AppImage (Linux)
-
-Requirements: Node.js + npm.
-
-```sh
-./build-appimage.sh
-```
-
-This syncs the web assets into the build folders and runs `electron-builder` to produce the AppImage at `electron/dist/World Radio-0.1.0.AppImage`.
-
-## Project Structure
-
-    ├── index.html       # Application interface architecture and structural layout
-    ├── styles.css       # Unified design system, grid definitions, and responsive bounds
-    ├── app.js           # API routers, state controls, event listeners, and player core
-    ├── sw.js            # Offline intercept strategy and cache management rules
-    ├── manifest.json    # Progressive Web Application runtime parameter configurations
-    ├── lucide.min.js    # Locally bundled icon engine (no CDN dependency)
-    ├── radio.png|svg|ico # Brand artwork used by the web app and desktop bundle
-    ├── scripts/
-    │   └── copy-web.sh  # Syncs web assets into dist/ and electron/www/
-    ├── build-appimage.sh # One-shot Electron AppImage build script
-    └── electron/
-        ├── main.js      # Main process: window, tray, desktop integration, GPU-safe flags
-        ├── package.json # electron-builder packaging configuration
-        └── build/       # Packaging icons (multi-size PNG set)
 
 ## Technical Architecture Overview
 
