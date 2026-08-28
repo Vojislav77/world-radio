@@ -8,7 +8,8 @@
     <link rel="stylesheet" href="styles.css">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#5A6571">
-    <script src="https://unpkg.com/lucide@1.30.0/dist/umd/lucide.min.js"></script>
+    <script>if (window.__TAURI_INTERNALS__ || location.protocol !== 'http:' && location.protocol !== 'https:') document.documentElement.classList.add('tauri-desktop');</script>
+    <script src="lucide.min.js"></script>
 </head>
 <body>
     <div class="app-wrapper">
@@ -56,11 +57,11 @@
                     
                     <div class="filter-workspace">
                         <div id="genre-tags-container" class="genre-tags-scroll">
-                            <span class="genre-tag" data-genre="jazz">Jazz</span>
+                            <span class="genre-tag" data-genre="blues">Blues</span>
+                            <span class="genre-tag" data-genre="alternative">Alternative</span>
                             <span class="genre-tag" data-genre="rock">Rock</span>
-                            <span class="genre-tag" data-genre="pop">Pop</span>
                             <span class="genre-tag" data-genre="chill">Chill</span>
-                            <span class="genre-tag" data-genre="news">News</span>
+                            <span class="genre-tag" data-genre="lounge">Lounge</span>
                         </div>
                         <div class="search-box station-search">
                             <i data-lucide="search"></i>
@@ -74,9 +75,19 @@
                 </header>
 
                 <section class="stations-view">
-                    <h2 id="current-view-title">All Stations</h2>
+                    <div class="view-header">
+                        <h2 id="current-view-title">All Stations</h2>
+                        <button id="clear-recent-btn" class="clear-recent-btn hidden">
+                            <i data-lucide="trash-2"></i> Clear All
+                        </button>
+                    </div>
                     <div id="stations-grid" class="stations-grid">
                         <div class="empty-state">Select a country to start streaming!</div>
+                    </div>
+                    <div id="load-more-container" class="load-more-container hidden">
+                        <button id="load-more-btn" class="load-more-btn">
+                            <i data-lucide="plus"></i> Load More Stations
+                        </button>
                     </div>
                 </section>
             </main>
