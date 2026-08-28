@@ -10,6 +10,14 @@ let currentContinent = 'all';
 let baseApiUrl = 'https://de1.api.radio-browser.info/json'; 
 let currentSelectedStation = null;
 let selectedGenre = ""; // Track global active genre keyword filter
+const GENRE_PAGE_SIZE = 60; // Results fetched per genre query
+let genreOffset = 0; // Pagination cursor for genre results
+let accumulatedGenreStations = []; // Aggregated stations loaded so far
+const COUNTRY_PAGE_SIZE = 80; // Results fetched per country query
+let countryOffset = 0; // Pagination cursor for country results
+let accumulatedCountryStations = []; // Aggregated stations loaded so far
+let loadMoreSource = null; // 'genre' or 'country' — which query owns the Load More button
+let activeCountry = ""; // Name of the currently browsed country
 
 const continentMapping = {
     "Africa": ["AO","BF","BI","BJ","BW","CD","CF","CG","CI","CM","CV","DJ","DZ","EG","ER","ET","GA","GH","GM","GN","GQ","GW","KE","KM","LR","LS","LY","MA","MG","ML","MR","MU","MW","MZ","NA","NE","NG","RE","RW","SC","SD","SL","SN","SO","SS","ST","SZ","TD","TG","TN","TZ","UG","YT","ZA","ZM","ZW"],
@@ -29,6 +37,7 @@ const countryList = document.getElementById('country-list');
 const countrySearch = document.getElementById('country-search');
 const stationSearch = document.getElementById('station-search');
 const viewTitle = document.getElementById('current-view-title');
+const clearRecentBtn = document.getElementById('clear-recent-btn');
 const streamStatus = document.getElementById('stream-status');
 const playerFavBtn = document.getElementById('player-fav-btn');
 const installBtn = document.getElementById('install-btn');
@@ -103,14 +112,41 @@ function renderCountriesList() {
 
 async function fetchStationsByCountry(countryName) {
     if (!stationsGrid) return;
+    activeCountry = countryName;
+    loadMoreSource = 'country';
+    countryOffset = 0;
+    accumulatedCountryStations = [];
     stationsGrid.innerHTML = '<div class="empty-state">Loading digital feeds...</div>';
     try {
-        const response = await fetch(`${baseApiUrl}/stations/bycountry/${encodeURIComponent(countryName)}?limit=80&hidebroken=true`);
-        cachedCountryStations = await response.json();
+        const response = await fetch(`${baseApiUrl}/stations/bycountry/${encodeURIComponent(countryName)}?limit=${COUNTRY_PAGE_SIZE}&hidebroken=true`);
+        const data = await response.json();
+        accumulatedCountryStations = data;
+        cachedCountryStations = data;
         if(currentTab === 'explore') {
-            renderStationsGrid(cachedCountryStations);
+            renderStationsGrid(data);
+            setLoadMore(data.length >= COUNTRY_PAGE_SIZE);
         }
     } catch (error) { stationsGrid.innerHTML = '<div class="empty-state">Error collecting directory feeds.</div>'; }
+}
+
+function loadMoreCountryStations() {
+    if (!activeCountry) return;
+    countryOffset += COUNTRY_PAGE_SIZE;
+    const btn = document.getElementById('load-more-btn');
+    if (btn) { btn.disabled = true; btn.textContent = "Loading more..."; }
+    fetch(`${baseApiUrl}/stations/bycountry/${encodeURIComponent(activeCountry)}?limit=${COUNTRY_PAGE_SIZE}&offset=${countryOffset}&hidebroken=true`)
+        .then(res => res.json())
+        .then(data => {
+            const fresh = data.filter(s => !accumulatedCountryStations.some(a => a.stationuuid === s.stationuuid));
+            accumulatedCountryStations = accumulatedCountryStations.concat(fresh);
+            cachedCountryStations = accumulatedCountryStations;
+            appendCards(fresh);
+            setLoadMore(data.length >= COUNTRY_PAGE_SIZE);
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="plus"></i> Load More Stations'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
+        })
+        .catch(() => {
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="plus"></i> Load More Stations'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
+        });
 }
 
 async function searchStations(query) {
@@ -131,13 +167,47 @@ async function searchByGenreTag(genre) {
     if(!stationsGrid) return;
     if(stationSearch) stationSearch.value = ""; // Clear plain text input
     stationsGrid.innerHTML = `<div class="empty-state">Assembling global ${genre} streams...</div>`;
+    hideLoadMore();
+    loadMoreSource = 'genre';
+    genreOffset = 0;
+    accumulatedGenreStations = [];
     try {
-        const response = await fetch(`${baseApiUrl}/stations/bytagexact/${encodeURIComponent(genre)}?limit=60&hidebroken=true`);
+        const response = await fetch(`${baseApiUrl}/stations/bytagexact/${encodeURIComponent(genre)}?limit=${GENRE_PAGE_SIZE}&hidebroken=true`);
         const data = await response.json();
-        cachedCountryStations = data;
+        accumulatedGenreStations = data;
         if (viewTitle) viewTitle.textContent = `Genre: ${genre.toUpperCase()}`;
-        if (currentTab === 'explore') renderStationsGrid(data);
+        if (currentTab === 'explore') {
+            renderStationsGrid(data);
+            setLoadMore(data.length >= GENRE_PAGE_SIZE);
+        }
     } catch (error) { stationsGrid.innerHTML = '<div class="empty-state">Genre filter network error.</div>'; }
+}
+
+function loadMoreGenreStations() {
+    if (!selectedGenre) return;
+    genreOffset += GENRE_PAGE_SIZE;
+    const btn = document.getElementById('load-more-btn');
+    if (btn) { btn.disabled = true; btn.textContent = "Loading more..."; }
+    fetch(`${baseApiUrl}/stations/bytagexact/${encodeURIComponent(selectedGenre)}?limit=${GENRE_PAGE_SIZE}&offset=${genreOffset}&hidebroken=true`)
+        .then(res => res.json())
+        .then(data => {
+            const fresh = data.filter(s => !accumulatedGenreStations.some(a => a.stationuuid === s.stationuuid));
+            accumulatedGenreStations = accumulatedGenreStations.concat(fresh);
+            appendCards(fresh);
+            setLoadMore(data.length >= GENRE_PAGE_SIZE);
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="plus"></i> Load More Stations'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
+        })
+        .catch(() => {
+            if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="plus"></i> Load More Stations'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
+        });
+}
+
+function handleLoadMore() {
+    if (loadMoreSource === 'country') {
+        loadMoreCountryStations();
+    } else {
+        loadMoreGenreStations();
+    }
 }
 
 function clearGenreSelection() {
@@ -148,13 +218,32 @@ function clearGenreSelection() {
 function renderStationsGrid(stations) {
     if (!stationsGrid) return;
     stationsGrid.innerHTML = '';
+    hideLoadMore();
     const visible = stations.filter(s => !excludedStations.includes(s.stationuuid));
     buildCards(visible);
 }
 
-function buildCards(stations) {
+function appendCards(stations) {
+    if (!stationsGrid) return;
+    const visible = stations.filter(s => !excludedStations.includes(s.stationuuid));
+    buildCards(visible, true);
+}
+
+function setLoadMore(show) {
+    const container = document.getElementById('load-more-container');
+    if (container) {
+        if (show) container.classList.remove('hidden');
+        else container.classList.add('hidden');
+    }
+}
+
+function hideLoadMore() {
+    setLoadMore(false);
+}
+
+function buildCards(stations, append) {
     if (stations.length === 0) {
-        stationsGrid.innerHTML = '<div class="empty-state">No stations found here.</div>';
+        if (!append) stationsGrid.innerHTML = '<div class="empty-state">No stations found here.</div>';
         return;
     }
 
@@ -180,6 +269,7 @@ function buildCards(stations) {
         actions.innerHTML = `
             <button class="card-btn fav" title="Favorite"><i data-lucide="heart" ${isFav ? 'fill="#FF007F" stroke="#FF007F"' : ''}></i></button>
             <button class="card-btn exclude" title="Exclude"><i data-lucide="eye-off"></i></button>
+            ${currentTab === 'recent' ? '<button class="card-btn remove-recent" title="Remove from Recent"><i data-lucide="trash-2"></i></button>' : ''}
         `;
 
         card.appendChild(info);
@@ -203,6 +293,15 @@ function buildCards(stations) {
             card.remove();
         });
 
+        const removeRecentBtn = card.querySelector('.remove-recent');
+        if (removeRecentBtn) {
+            removeRecentBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                removeFromRecent(station.stationuuid);
+                card.remove();
+            });
+        }
+
         stationsGrid.appendChild(card);
     });
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -213,6 +312,16 @@ function addToRecentHistory(station) {
     recentStations = recentStations.filter(s => s.stationuuid !== station.stationuuid);
     recentStations.unshift(station); // Add to head of line
     if (recentStations.length > 30) recentStations.pop(); // Prevent heavy storage footprint
+    localStorage.setItem('radio_recents', JSON.stringify(recentStations));
+}
+
+function removeFromRecent(stationId) {
+    recentStations = recentStations.filter(s => s.stationuuid !== stationId);
+    localStorage.setItem('radio_recents', JSON.stringify(recentStations));
+}
+
+function clearRecent() {
+    recentStations = [];
     localStorage.setItem('radio_recents', JSON.stringify(recentStations));
 }
 
@@ -370,6 +479,11 @@ function setupEventListeners() {
         });
     });
 
+    const loadMoreBtn = document.getElementById('load-more-btn');
+    if (loadMoreBtn) {
+        loadMoreBtn.addEventListener('click', handleLoadMore);
+    }
+
     const tExplore = document.getElementById('tab-explore');
     const tRecent = document.getElementById('tab-recent');
     const tFavs = document.getElementById('tab-favorites');
@@ -379,6 +493,7 @@ function setupEventListeners() {
             currentTab = 'explore';
             document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
             e.currentTarget.classList.add('active');
+            if (clearRecentBtn) clearRecentBtn.classList.add('hidden');
             if (viewTitle) viewTitle.textContent = lastSelectedCountryName ? `Stations: ${lastSelectedCountryName}` : "Explore";
             renderStationsGrid(cachedCountryStations);
         });
@@ -393,10 +508,21 @@ function setupEventListeners() {
             if (viewTitle) viewTitle.textContent = "Recently Played Streams";
             
             if (recentStations.length === 0) {
+                if (clearRecentBtn) clearRecentBtn.classList.add('hidden');
                 if (stationsGrid) stationsGrid.innerHTML = '<div class="empty-state">No streams opened recently.</div>';
                 return;
             }
+            if (clearRecentBtn) clearRecentBtn.classList.remove('hidden');
             renderStationsGrid(recentStations);
+        });
+    }
+
+    if (clearRecentBtn) {
+        clearRecentBtn.addEventListener('click', () => {
+            clearRecent();
+            clearRecentBtn.classList.add('hidden');
+            if (stationsGrid) stationsGrid.innerHTML = '<div class="empty-state">No streams opened recently.</div>';
+            if (viewTitle) viewTitle.textContent = "Recently Played Streams";
         });
     }
 
@@ -405,6 +531,7 @@ function setupEventListeners() {
             currentTab = 'favorites';
             document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
             e.currentTarget.classList.add('active');
+            if (clearRecentBtn) clearRecentBtn.classList.add('hidden');
             if (viewTitle) viewTitle.textContent = "Your Saved Favorites";
             
             if (favoriteStations.length === 0) {
