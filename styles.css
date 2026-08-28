@@ -300,6 +300,39 @@ body {
     color: var(--brand-dark);
 }
 
+.view-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+.view-header h2 {
+    margin-bottom: 0;
+}
+
+.clear-recent-btn {
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 0.12s;
+}
+
+.clear-recent-btn:hover {
+    color: #FF3B30;
+    border-color: #FF3B30;
+}
+
+.clear-recent-btn i { width: 13px; height: 13px; }
+
 /* Station Content Card Grid */
 .stations-grid {
     display: grid;
@@ -360,6 +393,7 @@ body {
 .card-btn i { width: 15px; height: 15px; }
 .card-btn:hover.fav { color: #FF007F; }
 .card-btn:hover.exclude { color: #FF3B30; }
+.card-btn:hover.remove-recent { color: #FF3B30; }
 .station-card.is-fav { border-color: var(--brand-yellow); background-color: #FFFDF5; }
 
 /* PLAYER FRAME LAYOUT */
@@ -534,6 +568,52 @@ body {
     cursor: pointer;
 }
 
+.load-more-container {
+    display: flex;
+    justify-content: center;
+    padding: 16px 0 4px;
+}
+
+.load-more-btn {
+    background: var(--brand-yellow);
+    border: none;
+    padding: 8px 20px;
+    border-radius: 12px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #000000;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.1s;
+}
+
+.load-more-btn:hover:not(:disabled) {
+    transform: scale(1.04);
+}
+
+.load-more-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.load-more-btn i { width: 15px; height: 15px; }
+
 .hidden { display: none !important; }
 .empty-state { text-align: center; color: var(--text-muted); padding: 20px; grid-column: 1/-1; font-size: 0.8rem; }
 .loading-text { color: var(--text-muted); font-style: italic; padding: 4px 8px; font-size: 0.78rem; }
+
+/* Desktop (Tauri) overrides: let the app frame fill the window edge-to-edge */
+html.tauri-desktop,
+html.tauri-desktop body {
+    height: 100%;
+}
+
+html.tauri-desktop .app-wrapper {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+}
