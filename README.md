@@ -1,6 +1,6 @@
 # World Radio
 
-A modern, Windows 11-styled **Global Radio Streamer** with a warm pastel-and-slate interface. Runs as a standalone portable Windows `.exe` (no installation required, with system-tray support) or as an offline-ready web app / PWA.
+A modern, Windows 11-styled **Global Radio Streamer** with a warm pastel-and-slate interface. Runs as a standalone portable Windows `.exe` (no installation required, with system-tray support), an offline-ready web app / PWA, and also includes earlier **Linux AppImage** releases on GitHub.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Electron](https://img.shields.io/badge/Desktop-Windows%2011%20Portable-5A6571.svg)](electron-builder.json)
