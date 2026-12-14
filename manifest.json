@@ -1,13 +1,19 @@
 {
   "name": "World Radio",
   "short_name": "WorldRadio",
-  "description": "A clean, compact pastel interface to stream radio channels globally.",
+  "description": "A modern Windows 11-styled pastel interface to stream global radio channels.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#FFFBF0",
   "theme_color": "#5A6571",
   "orientation": "portrait-primary",
   "icons": [
+    {
+      "src": "assets/icon-256.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "radio.png",
       "sizes": "512x512",

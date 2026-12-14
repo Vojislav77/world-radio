@@ -4,11 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>World Radio</title>
-    <link rel="icon" type="image/png" href="radio.png">
+    <link rel="icon" type="image/png" href="assets/icon-64.png">
+    <link rel="apple-touch-icon" href="assets/icon-256.png">
     <link rel="stylesheet" href="styles.css">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#5A6571">
-    <script>if (window.__TAURI_INTERNALS__ || location.protocol !== 'http:' && location.protocol !== 'https:') document.documentElement.classList.add('tauri-desktop');</script>
+    <script>
+        (function () {
+            try {
+                if (window.worldRadioApi?.isElectron || window.__TAURI_INTERNALS__ || (location.protocol !== 'http:' && location.protocol !== 'https:')) {
+                    document.documentElement.classList.add('desktop-app');
+                }
+                if (localStorage.getItem('radio_theme') === 'dark') {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                }
+            } catch (e) {}
+        })();
+    </script>
     <script src="lucide.min.js"></script>
 </head>
 <body>
@@ -17,21 +29,23 @@
             <aside class="sidebar">
                 <div class="brand-badge-container">
                     <div class="logo-area">
-                        <img src="radio.png" alt="World Radio Logo" class="app-logo">
-                        <h1>World Radio</h1>
+                        <img src="assets/icon-64.png" alt="World Radio Logo" class="app-logo" width="32" height="32">
+                        <div class="brand-text">
+                            <h1>World Radio</h1>
+                        </div>
                     </div>
                 </div>
-                
-                <div class="filter-section">
+
+                <div class="filter-section continent-section">
                     <h3>Continents</h3>
                     <ul id="continent-list">
-                        <li class="active" data-continent="all">🌍 All World</li>
-                        <li data-continent="Africa">🌍 Africa</li>
-                        <li data-continent="Asia">🌍 Asia</li>
-                        <li data-continent="Europe">🌍 Europe</li>
-                        <li data-continent="North America">🌍 North America</li>
-                        <li data-continent="Oceania">🌍 Oceania</li>
-                        <li data-continent="South America">🌍 South America</li>
+                        <li class="active" data-continent="all"><i data-lucide="globe"></i><span>All World</span></li>
+                        <li data-continent="Africa"><i data-lucide="compass"></i><span>Africa</span></li>
+                        <li data-continent="Asia"><i data-lucide="compass"></i><span>Asia</span></li>
+                        <li data-continent="Europe"><i data-lucide="compass"></i><span>Europe</span></li>
+                        <li data-continent="North America"><i data-lucide="compass"></i><span>North America</span></li>
+                        <li data-continent="Oceania"><i data-lucide="compass"></i><span>Oceania</span></li>
+                        <li data-continent="South America"><i data-lucide="compass"></i><span>South America</span></li>
                     </ul>
                 </div>
 
@@ -39,7 +53,7 @@
                     <h3>Countries</h3>
                     <div class="search-box">
                         <i data-lucide="search"></i>
-                        <input type="text" id="country-search" placeholder="Search countries...">
+                        <input type="text" id="country-search" placeholder="Search countries..." autocomplete="off">
                     </div>
                     <ul id="country-list">
                         <li class="loading-text">Loading countries...</li>
@@ -49,44 +63,49 @@
 
             <main class="main-content">
                 <header class="top-bar">
-                    <div class="view-tabs">
-                        <button id="tab-explore" class="tab active">Explore</button>
-                        <button id="tab-recent" class="tab">Recent</button>
-                        <button id="tab-favorites" class="tab">Favorites</button>
+                    <div class="view-tabs" role="tablist" aria-label="Station views">
+                        <button id="tab-explore" class="tab active" role="tab" aria-selected="true">Explore</button>
+                        <button id="tab-recent" class="tab" role="tab" aria-selected="false">Recent</button>
+                        <button id="tab-favorites" class="tab" role="tab" aria-selected="false">Favorites</button>
                     </div>
-                    
+
                     <div class="filter-workspace">
                         <div id="genre-tags-container" class="genre-tags-scroll">
-                            <span class="genre-tag" data-genre="blues">Blues</span>
-                            <span class="genre-tag" data-genre="alternative">Alternative</span>
-                            <span class="genre-tag" data-genre="rock">Rock</span>
-                            <span class="genre-tag" data-genre="chill">Chill</span>
-                            <span class="genre-tag" data-genre="lounge">Lounge</span>
+                            <button type="button" class="genre-tag" data-genre="blues">Blues</button>
+                            <button type="button" class="genre-tag" data-genre="alternative">Alternative</button>
+                            <button type="button" class="genre-tag" data-genre="rock">Rock</button>
+                            <button type="button" class="genre-tag" data-genre="chill">Chill</button>
+                            <button type="button" class="genre-tag" data-genre="lounge">Lounge</button>
                         </div>
                         <div class="search-box station-search">
                             <i data-lucide="search"></i>
-                            <input type="text" id="station-search" placeholder="Search stations...">
+                            <input type="text" id="station-search" placeholder="Search stations..." autocomplete="off">
                         </div>
+                        <button type="button" id="theme-toggle-btn" class="toolbar-icon-btn" title="Switch to dark mode" aria-label="Toggle color theme">
+                            <i data-lucide="moon" id="theme-icon"></i>
+                        </button>
+                        <button type="button" id="install-btn" class="install-button hidden" title="Install World Radio">
+                            <i data-lucide="download"></i><span>Install</span>
+                        </button>
                     </div>
-
-                    <button id="install-btn" class="install-button hidden">
-                        <i data-lucide="download"></i> Install
-                    </button>
                 </header>
 
                 <section class="stations-view">
                     <div class="view-header">
-                        <h2 id="current-view-title">All Stations</h2>
-                        <button id="clear-recent-btn" class="clear-recent-btn hidden">
-                            <i data-lucide="trash-2"></i> Clear All
+                        <div class="view-title-group">
+                            <h2 id="current-view-title">All Stations</h2>
+                            <span id="station-count-badge" class="count-badge hidden"></span>
+                        </div>
+                        <button type="button" id="clear-recent-btn" class="clear-recent-btn hidden">
+                            <i data-lucide="trash-2"></i><span>Clear All</span>
                         </button>
                     </div>
                     <div id="stations-grid" class="stations-grid">
-                        <div class="empty-state">Select a country to start streaming!</div>
+                        <div class="empty-state">Select a country or genre to start streaming.</div>
                     </div>
                     <div id="load-more-container" class="load-more-container hidden">
-                        <button id="load-more-btn" class="load-more-btn">
-                            <i data-lucide="plus"></i> Load More Stations
+                        <button type="button" id="load-more-btn" class="load-more-btn">
+                            <i data-lucide="plus"></i><span>Load More Stations</span>
                         </button>
                     </div>
                 </section>
@@ -94,7 +113,7 @@
 
             <footer class="player-bar">
                 <div class="now-playing">
-                    <div id="visualizer" class="visualizer-bars hidden">
+                    <div id="visualizer" class="visualizer-bars hidden" aria-hidden="true">
                         <div class="bar"></div>
                         <div class="bar"></div>
                         <div class="bar"></div>
@@ -109,24 +128,26 @@
                         <h4 id="player-name">No Station Selected</h4>
                         <p id="player-location">Select a stream to begin</p>
                     </div>
-                    <button id="player-fav-btn" class="player-action-btn" disabled>
+                    <button type="button" id="player-fav-btn" class="player-action-btn" title="Favorite station" aria-label="Favorite station" disabled>
                         <i data-lucide="heart"></i>
                     </button>
                 </div>
 
                 <div class="player-right-group">
                     <div class="player-volume">
-                        <i data-lucide="volume-2" id="volume-icon"></i>
-                        <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.8">
+                        <button type="button" id="mute-btn" class="volume-btn" title="Mute / Unmute" aria-label="Mute or unmute">
+                            <i data-lucide="volume-2" id="volume-icon"></i>
+                        </button>
+                        <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.8" aria-label="Volume">
                     </div>
 
                     <div class="player-controls">
-                        <span id="stream-status">Stopped</span>
+                        <span id="stream-status" class="status-pill">Stopped</span>
                         <div class="controls-row">
-                            <button id="recovery-btn" class="control-btn recovery-sub" title="Recover Stream" disabled>
+                            <button type="button" id="recovery-btn" class="control-btn recovery-sub" title="Recover Stream" aria-label="Recover Stream" disabled>
                                 <i data-lucide="refresh-cw"></i>
                             </button>
-                            <button id="play-pause-btn" class="control-btn play-main" title="Play/Pause" disabled>
+                            <button type="button" id="play-pause-btn" class="control-btn play-main" title="Play / Pause" aria-label="Play or Pause" disabled>
                                 <i data-lucide="play" id="play-icon"></i>
                             </button>
                         </div>

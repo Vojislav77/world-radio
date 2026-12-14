@@ -1,45 +1,43 @@
-const CACHE_NAME = 'global-echoes-v3';
+const CACHE_NAME = 'world-radio-v4';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
+  './lucide.min.js',
   './manifest.json',
-  './radio.png'
+  './radio.png',
+  './assets/icon-64.png',
+  './assets/icon-256.png'
 ];
 
-// Installation event lifecycle
 self.addEventListener('install', (e) => {
   e.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS);
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
   );
+  self.skipWaiting();
 });
 
-// Activation cleanup processes
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
+    caches.keys().then((keys) =>
+      Promise.all(
         keys.map((key) => {
           if (key !== CACHE_NAME) {
             return caches.delete(key);
           }
         })
-      );
-    })
+      )
+    )
   );
+  self.clients.claim();
 });
 
-// Network intercept strategies handling online runtime queries natively
 self.addEventListener('fetch', (e) => {
-  // Direct ignore streaming audio endpoint pathways or global radio browser API configurations directly from static local storage cache logic
   if (e.request.url.includes('radio-browser') || e.request.url.includes('stream')) {
-     return; 
+    return;
   }
 
-  // Stale-while-revalidate: serve cached assets instantly, then refresh the cache in the background
   e.respondWith(
     caches.match(e.request).then((cachedResponse) => {
       const fetchPromise = fetch(e.request)

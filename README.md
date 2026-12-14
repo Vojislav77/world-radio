@@ -1,95 +1,65 @@
 # World Radio
 
-[![Live Demo](https://img.shields.io/badge/demo-live-brightgreen)](https://vojislav77.github.io/world-radio/)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+A modern, Windows 11-styled **Global Radio Streamer** with a warm pastel-and-slate interface. Runs as a standalone portable Windows `.exe` (no installation required, with system-tray support) or as an offline-ready web app / PWA.
 
-A clean, compact, and highly responsive Progressive Web App (PWA) designed to stream global radio stations directly within the browser. Built entirely with vanilla frontend technologies, World Radio leverages a distributed network of open-source directory indices to let users discover, search, and catalog live audio feeds across continents, countries, and specific genre tags. It also ships as a **Linux desktop app (Electron AppImage)** with system-tray integration.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Electron](https://img.shields.io/badge/Desktop-Windows%2011%20Portable-5A6571.svg)](electron-builder.json)
+[![Live Demo](https://img.shields.io/badge/demo-live-FDC234.svg)](https://vojislav77.github.io/world-radio/)
 
-![World Radio Preview](https://img.shields.io/badge/Status-Active-success)
+## Screenshots
 
----
+### Light Mode (Default)
 
-## Screenshot
+![World Radio Light Mode](docs/screenshot-light.png)
 
-<img width="1219" height="868" alt="wr1" src="https://github.com/user-attachments/assets/7d486daf-eadd-46ee-9c56-babfde3633cf" />
+### Dark Mode
 
----
+![World Radio Dark Mode](docs/screenshot-dark.png)
 
-## Live Demo
+## Features
 
-**[View Live Demo](https://vojislav77.github.io/world-radio/)**
+- **Windows 11 Fluent Desktop Experience** – Clean Fluent surfaces, subtle depth, custom Windows 11 pill scrollbars, modernized radio tower app icon, and instant **Light / Dark** mode toggle while preserving World Radio's signature warm cream, sand, slate, and gold palette.
+- **Global Radio Browser Directory** – Dynamically resolves the closest active server across the open-source Radio Browser API network.
+- **Geographic & Genre Filtering** – Filter stations by continent (ISO-3166-1 mapping), searchable country list, full-text station search, or one-click genre pills (`Blues`, `Alternative`, `Rock`, `Chill`, `Lounge`).
+- **Paged "Load More" Browsing** – Paginates country (80/page) and genre (60/page) results with de-duplicated accumulation.
+- **Favorites, Recent History & Exclude List** – Persistent `localStorage` support for Favorites, a 30-item Recent History log (with per-station remove and Clear All), and an Exclude filter.
+- **Stream Recovery & Audio Controls** – One-click stream recovery (`_nocache` reconnect), 9-bar golden wave visualizer, clickable mute/unmute, volume slider, and live status pill.
+- **System Tray Integration (Desktop)** – Closing the window minimizes to the Windows system tray so audio keeps playing; right-click the tray icon to Show or Quit.
+- **Offline-Ready PWA** – Includes bundled Lucide icons, `manifest.json`, and Service Worker (`sw.js`) for standalone browser installation.
 
----
+## Running on Windows (Portable — No Installation Required)
 
-## Core Features
+1. Double-click **`Start World Radio.bat`** in this folder (automatically launches `release/World-Radio-Portable.exe` if built, or starts Electron locally), or run:
+   ```bash
+   npm start
+   ```
 
-* **Global Infrastructure Navigation**: Dynamic routing that detects and fallbacks to the closest active server across the open-source Radio Browser API network.
-* **Geographic & Taxonomy Filtering**: Seamless sorting of stations by continent mapping (ISO-3166-1 standard validation), explicitly handling live data across Africa, Asia, Europe, North America, Oceania, and South America.
-* **Quick Genre Search Chips**: One-click genre shortcuts (`Blues`, `Alternative`, `Rock`, `Chill`, `Lounge`) that query the Radio Browser exact-tag directory and render matching stations instantly.
-* **Paged "Load More" Browsing**: Both genre and country views paginate results instead of stopping at the initial batch. A **Load More Stations** button fetches the next page (60 per genre, 80 per country) and appends the stations until the full result set is reached, with de-duplicated accumulation across pages.
-* **Persistent User Storage**: Local caching logic via HTML5 Web Storage (`localStorage`) to manage deep states for custom Favorites playlists, a structural "Exclude" filter to hide unwanted streams, and a 30-item rolling Recent History log.
-* **Recent History Management**: The *Recent* tab shows a 30-item playing-history log with a per-station **Remove** button (trash icon) and a **Clear All** control in the header — both affect only the Recent list, never Favorites or the Exclude filter.
-* **Robust Audio Stream State Controls**: Dedicated stream recovery framework incorporating a microsecond-based anti-caching strategy (`_nocache=TIMESTAMP`) to re-sync or bypass broken server handshakes mid-stream.
-* **PWA Compatibility Natively**: Implements standard Service Worker lifecycle patterns to handle local asset caching alongside an active standalone Manifest engine to prompt instant installation on desktop or mobile environments.
-* **Fluid Visual Controls**: Features an interactive 9-bar CSS keyframe animation visualizer bound tightly to the HTML5 Audio playback status, volume attenuation sliders, and clear connectivity feedback handlers.
+## Building the Standalone Portable `.exe`
 
-## Desktop App (Electron)
+To package the app into a single standalone Windows executable (`release/World-Radio-Portable.exe`) with the embedded modernized icon:
 
-The same frontend also runs as a native Linux desktop application packaged as an AppImage.
+```bash
+npm install
+npm run build:portable
+```
 
-* **System Tray**: Minimizes to the tray with a context menu (Show / Quit). Closing the window hides the app to the tray instead of quitting.
-* **Local Icons**: The Lucide icon set is bundled locally (no CDN dependency), so the UI renders correctly even fully offline.
-* **Stability on Linux**: GPU acceleration is disabled at startup to avoid a known ANGLE/GLES segfault with Mesa-based systems (e.g. mesa-freeworld on Fedora). The app is audio + static UI, so software rendering is imperceptible.
-* **Wayland Desktop Integration**: On first launch the app self-registers a `.desktop` entry and hicolor icons (16–512px) under `~/.local/share/`, which is what KDE Plasma (and other Wayland compositors) use to display the icon in the titlebar and taskbar. Note: do not force `--ozone-platform=x11` — that reroutes GL through ANGLE and crashes the GPU process on Mesa.
+The resulting `release/World-Radio-Portable.exe` can be copied anywhere or uploaded to GitHub Releases — no installer needed.
 
+## Running as a Web App / PWA
 
-## Technical Architecture Overview
+Open `index.html` directly in a modern browser, or serve locally:
 
-API Routing Optimization
+```bash
+python -m http.server 8000
+```
 
-On initialization, the application hits the global server directory balance point to retrieve a dedicated local server name string. All secondary requests across the pipeline use this dynamically resolved baseApiUrl endpoint to minimize latencies or bypass regional network blockages.
-
-CSS Layout Strategy
-
-The presentation layer leverages a locked sub-component grid layout optimized for a desktop boundary size of 1200px width and 92vh height. Dynamic items (such as the primary station selection feed) adjust intelligently using repeat(auto-fill, minmax(220px, 1fr)) columns to prevent content stretching across larger workspace dimensions.
-Audio Stream Recovery Strategy
-
-To address structural dropouts or changing connection environments common to streaming live audio over the internet, a recovery mechanism is wired directly into the native playback controller:
-
-const baseSrc = currentSelectedStation.url_resolved || currentSelectedStation.url;
-audio.src = baseSrc + (baseSrc.includes('?') ? '&' : '?') + '_nocache=' + Date.now();
-audio.load();
-
-This forces the browser pipeline to fully drop stale network buffers and negotiate a completely fresh data layer from the endpoint.
-
-## Getting Started
-
-Prerequisites
-
-To run this application locally in the browser, you only need a modern web browser that supports HTML5 Audio and the Fetch API. No specialized build tools, runtimes, or Node modules are required.
-
-## Local Installation
-
-1. Clone this repository to your local development environment:
-
-   git clone https://github.com/Vojislav77/world-radio.git
-
-2. Navigate directly into the directory:
-
-   cd world-radio
-
-3. Open index.html inside your browser of choice, or run a simple local development server using Python:
-
-   python3 -m http.server 8000
-
-4. Access the workspace at http://localhost:8000.
+Then open `http://localhost:8000`.
 
 ## External Libraries & API Attribution
 
-    Core Directory Indexing: Powered seamlessly by the free Radio Browser API Community Project.
-
-    UI Graphic Components: Crisp vector symbols rendered responsively by Lucide Icons Open Source Engine (bundled locally in the desktop build).
+- **Directory Data**: Powered by the free [Radio Browser API](https://www.radio-browser.info/) community project.
+- **Icons**: [Lucide Icons](https://lucide.dev/) (bundled locally in `lucide.min.js`).
 
 ## License
 
-This project is open-source and available under the MIT License.
+This project is licensed under the [MIT License](LICENSE).

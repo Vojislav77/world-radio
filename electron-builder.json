@@ -1,0 +1,33 @@
+{
+  "appId": "com.vojislav77.worldradio",
+  "productName": "World Radio",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "index.html",
+    "styles.css",
+    "app.js",
+    "lucide.min.js",
+    "manifest.json",
+    "sw.js",
+    "radio.png",
+    "radio.ico",
+    "radio.svg",
+    "assets/**/*",
+    "electron/**/*",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "assets/icon.ico"
+  },
+  "portable": {
+    "artifactName": "World-Radio-Portable.exe"
+  }
+}

@@ -1,23 +1,23 @@
 let allCountries = [];
-let cachedCountryStations = []; 
-let lastSelectedCountryName = ""; 
+let cachedCountryStations = [];
+let lastSelectedCountryName = "";
 let favoriteStations = JSON.parse(localStorage.getItem('radio_favorites')) || [];
 let excludedStations = JSON.parse(localStorage.getItem('radio_excluded')) || [];
-// Track History Arrays via Persistent Storage Memory
 let recentStations = JSON.parse(localStorage.getItem('radio_recents')) || [];
 let currentTab = 'explore';
 let currentContinent = 'all';
-let baseApiUrl = 'https://de1.api.radio-browser.info/json'; 
+let baseApiUrl = 'https://de1.api.radio-browser.info/json';
 let currentSelectedStation = null;
-let selectedGenre = ""; // Track global active genre keyword filter
-const GENRE_PAGE_SIZE = 60; // Results fetched per genre query
-let genreOffset = 0; // Pagination cursor for genre results
-let accumulatedGenreStations = []; // Aggregated stations loaded so far
-const COUNTRY_PAGE_SIZE = 80; // Results fetched per country query
-let countryOffset = 0; // Pagination cursor for country results
-let accumulatedCountryStations = []; // Aggregated stations loaded so far
-let loadMoreSource = null; // 'genre' or 'country' — which query owns the Load More button
-let activeCountry = ""; // Name of the currently browsed country
+let selectedGenre = "";
+const GENRE_PAGE_SIZE = 60;
+let genreOffset = 0;
+let accumulatedGenreStations = [];
+const COUNTRY_PAGE_SIZE = 80;
+let countryOffset = 0;
+let accumulatedCountryStations = [];
+let loadMoreSource = null;
+let activeCountry = "";
+let lastNonZeroVolume = 0.8;
 
 const continentMapping = {
     "Africa": ["AO","BF","BI","BJ","BW","CD","CF","CG","CI","CM","CV","DJ","DZ","EG","ER","ET","GA","GH","GM","GN","GQ","GW","KE","KM","LR","LS","LY","MA","MG","ML","MR","MU","MW","MZ","NA","NE","NG","RE","RW","SC","SD","SL","SN","SO","SS","ST","SZ","TD","TG","TN","TZ","UG","YT","ZA","ZM","ZW"],
@@ -32,16 +32,81 @@ const audio = document.getElementById('audio-element');
 const playPauseBtn = document.getElementById('play-pause-btn');
 const recoveryBtn = document.getElementById('recovery-btn');
 const volumeSlider = document.getElementById('volume-slider');
+const muteBtn = document.getElementById('mute-btn');
 const stationsGrid = document.getElementById('stations-grid');
 const countryList = document.getElementById('country-list');
 const countrySearch = document.getElementById('country-search');
 const stationSearch = document.getElementById('station-search');
 const viewTitle = document.getElementById('current-view-title');
+const stationCountBadge = document.getElementById('station-count-badge');
 const clearRecentBtn = document.getElementById('clear-recent-btn');
 const streamStatus = document.getElementById('stream-status');
 const playerFavBtn = document.getElementById('player-fav-btn');
 const installBtn = document.getElementById('install-btn');
+const themeToggleBtn = document.getElementById('theme-toggle-btn');
 let deferredPrompt;
+
+function setStreamStatus(text, state = 'idle') {
+    if (!streamStatus) return;
+    streamStatus.textContent = text;
+    streamStatus.classList.remove('is-live', 'is-error');
+    if (state === 'live') streamStatus.classList.add('is-live');
+    if (state === 'error') streamStatus.classList.add('is-error');
+}
+
+function updateStationCount(count) {
+    if (!stationCountBadge) return;
+    if (typeof count === 'number' && count > 0) {
+        stationCountBadge.textContent = `${count} ${count === 1 ? 'station' : 'stations'}`;
+        stationCountBadge.classList.remove('hidden');
+    } else {
+        stationCountBadge.classList.add('hidden');
+    }
+}
+
+function applyTheme(theme) {
+    const isDark = theme === 'dark';
+    if (isDark) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+    } else {
+        document.documentElement.removeAttribute('data-theme');
+    }
+    try {
+        localStorage.setItem('radio_theme', isDark ? 'dark' : 'light');
+    } catch (e) {}
+
+    if (themeToggleBtn) {
+        themeToggleBtn.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+        themeToggleBtn.innerHTML = isDark
+            ? '<i data-lucide="sun" id="theme-icon"></i>'
+            : '<i data-lucide="moon" id="theme-icon"></i>';
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    if (window.worldRadioApi?.setThemeBackground) {
+        window.worldRadioApi.setThemeBackground(isDark ? 'dark' : 'light').catch(() => {});
+    }
+}
+
+function updateVolumeIcon(vol) {
+    if (!muteBtn) return;
+    let iconName = 'volume-2';
+    if (vol <= 0.001) iconName = 'volume-x';
+    else if (vol < 0.5) iconName = 'volume-1';
+    muteBtn.innerHTML = `<i data-lucide="${iconName}" id="volume-icon"></i>`;
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+function syncPlayingCardHighlight() {
+    const activeId = currentSelectedStation ? currentSelectedStation.stationuuid : null;
+    document.querySelectorAll('.station-card').forEach(card => {
+        if (activeId && card.dataset.uuid === activeId) {
+            card.classList.add('is-playing');
+        } else {
+            card.classList.remove('is-playing');
+        }
+    });
+}
 
 async function resolveApiServer() {
     try {
@@ -52,10 +117,12 @@ async function resolveApiServer() {
 }
 
 async function init() {
-    await resolveApiServer();
+    const savedTheme = localStorage.getItem('radio_theme') === 'dark' ? 'dark' : 'light';
+    applyTheme(savedTheme);
     if (typeof lucide !== 'undefined') lucide.createIcons();
     setupAudioListeners();
     setupEventListeners();
+    await resolveApiServer();
     await loadCountries();
 }
 
@@ -68,7 +135,7 @@ async function loadCountries() {
         allCountries.sort((a, b) => a.name.localeCompare(b.name));
         renderCountriesList();
     } catch (error) {
-        countryList.innerHTML = `<li class="loading-text">Error routing global registry indices.</li>`;
+        countryList.innerHTML = `<li class="loading-text">Error loading countries.</li>`;
     }
 }
 
@@ -80,7 +147,7 @@ function renderCountriesList() {
     const sortedCountries = allCountries.filter(country => {
         const matchesSearch = country.name.toLowerCase().includes(searchFilter);
         if (currentContinent === 'all') return matchesSearch;
-        
+
         const allowedCodes = continentMapping[currentContinent] || [];
         return matchesSearch && allowedCodes.includes(country.iso_3166_1.toUpperCase());
     });
@@ -93,16 +160,19 @@ function renderCountriesList() {
     sortedCountries.forEach(country => {
         const li = document.createElement('li');
         li.textContent = `${country.name}`;
-        
+
         if (lastSelectedCountryName === country.name) {
             li.classList.add('active');
         }
-        
+
         li.addEventListener('click', () => {
-            clearGenreSelection(); // Clear genre if exploring explicit countries
+            clearGenreSelection();
             document.querySelectorAll('#country-list li').forEach(el => el.classList.remove('active'));
             li.classList.add('active');
             lastSelectedCountryName = country.name;
+            if (currentTab !== 'explore') {
+                setActiveTab('explore');
+            }
             if (viewTitle) viewTitle.textContent = `Stations: ${country.name}`;
             fetchStationsByCountry(country.name);
         });
@@ -116,17 +186,20 @@ async function fetchStationsByCountry(countryName) {
     loadMoreSource = 'country';
     countryOffset = 0;
     accumulatedCountryStations = [];
-    stationsGrid.innerHTML = '<div class="empty-state">Loading digital feeds...</div>';
+    updateStationCount(0);
+    stationsGrid.innerHTML = '<div class="empty-state">Loading streams...</div>';
     try {
         const response = await fetch(`${baseApiUrl}/stations/bycountry/${encodeURIComponent(countryName)}?limit=${COUNTRY_PAGE_SIZE}&hidebroken=true`);
         const data = await response.json();
         accumulatedCountryStations = data;
         cachedCountryStations = data;
-        if(currentTab === 'explore') {
+        if (currentTab === 'explore') {
             renderStationsGrid(data);
             setLoadMore(data.length >= COUNTRY_PAGE_SIZE);
         }
-    } catch (error) { stationsGrid.innerHTML = '<div class="empty-state">Error collecting directory feeds.</div>'; }
+    } catch (error) {
+        stationsGrid.innerHTML = '<div class="empty-state">Error collecting directory feeds.</div>';
+    }
 }
 
 function loadMoreCountryStations() {
@@ -141,32 +214,50 @@ function loadMoreCountryStations() {
             accumulatedCountryStations = accumulatedCountryStations.concat(fresh);
             cachedCountryStations = accumulatedCountryStations;
             appendCards(fresh);
+            updateStationCount(stationsGrid.querySelectorAll('.station-card').length);
             setLoadMore(data.length >= COUNTRY_PAGE_SIZE);
-            if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="plus"></i> Load More Stations'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i data-lucide="plus"></i><span>Load More Stations</span>';
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            }
         })
         .catch(() => {
-            if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="plus"></i> Load More Stations'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i data-lucide="plus"></i><span>Load More Stations</span>';
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            }
         });
 }
 
 async function searchStations(query) {
-    if(!query.trim() || !stationsGrid) return;
+    if (!query.trim() || !stationsGrid) return;
     clearGenreSelection();
-    stationsGrid.innerHTML = '<div class="empty-state">Searching stream records...</div>';
+    if (currentTab !== 'explore') {
+        setActiveTab('explore');
+    }
+    updateStationCount(0);
+    stationsGrid.innerHTML = '<div class="empty-state">Searching stations...</div>';
     try {
         const response = await fetch(`${baseApiUrl}/stations/byname/${encodeURIComponent(query)}?limit=60&hidebroken=true`);
         const data = await response.json();
         cachedCountryStations = data;
         if (viewTitle) viewTitle.textContent = `Search: "${query}"`;
         if (currentTab === 'explore') renderStationsGrid(data);
-    } catch (error) { stationsGrid.innerHTML = '<div class="empty-state">Search network timeout error.</div>'; }
+    } catch (error) {
+        stationsGrid.innerHTML = '<div class="empty-state">Search network timeout error.</div>';
+    }
 }
 
-// GENRE SEARCH ENDPOINT ROUTER
 async function searchByGenreTag(genre) {
-    if(!stationsGrid) return;
-    if(stationSearch) stationSearch.value = ""; // Clear plain text input
-    stationsGrid.innerHTML = `<div class="empty-state">Assembling global ${genre} streams...</div>`;
+    if (!stationsGrid) return;
+    if (stationSearch) stationSearch.value = "";
+    if (currentTab !== 'explore') {
+        setActiveTab('explore');
+    }
+    updateStationCount(0);
+    stationsGrid.innerHTML = `<div class="empty-state">Loading ${genre} stations...</div>`;
     hideLoadMore();
     loadMoreSource = 'genre';
     genreOffset = 0;
@@ -175,12 +266,14 @@ async function searchByGenreTag(genre) {
         const response = await fetch(`${baseApiUrl}/stations/bytagexact/${encodeURIComponent(genre)}?limit=${GENRE_PAGE_SIZE}&hidebroken=true`);
         const data = await response.json();
         accumulatedGenreStations = data;
-        if (viewTitle) viewTitle.textContent = `Genre: ${genre.toUpperCase()}`;
+        if (viewTitle) viewTitle.textContent = `Genre: ${genre.charAt(0).toUpperCase() + genre.slice(1)}`;
         if (currentTab === 'explore') {
             renderStationsGrid(data);
             setLoadMore(data.length >= GENRE_PAGE_SIZE);
         }
-    } catch (error) { stationsGrid.innerHTML = '<div class="empty-state">Genre filter network error.</div>'; }
+    } catch (error) {
+        stationsGrid.innerHTML = '<div class="empty-state">Genre filter network error.</div>';
+    }
 }
 
 function loadMoreGenreStations() {
@@ -194,11 +287,20 @@ function loadMoreGenreStations() {
             const fresh = data.filter(s => !accumulatedGenreStations.some(a => a.stationuuid === s.stationuuid));
             accumulatedGenreStations = accumulatedGenreStations.concat(fresh);
             appendCards(fresh);
+            updateStationCount(stationsGrid.querySelectorAll('.station-card').length);
             setLoadMore(data.length >= GENRE_PAGE_SIZE);
-            if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="plus"></i> Load More Stations'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i data-lucide="plus"></i><span>Load More Stations</span>';
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            }
         })
         .catch(() => {
-            if (btn) { btn.disabled = false; btn.innerHTML = '<i data-lucide="plus"></i> Load More Stations'; if (typeof lucide !== 'undefined') lucide.createIcons(); }
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = '<i data-lucide="plus"></i><span>Load More Stations</span>';
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            }
         });
 }
 
@@ -221,6 +323,7 @@ function renderStationsGrid(stations) {
     hideLoadMore();
     const visible = stations.filter(s => !excludedStations.includes(s.stationuuid));
     buildCards(visible);
+    updateStationCount(visible.length);
 }
 
 function appendCards(stations) {
@@ -247,10 +350,14 @@ function buildCards(stations, append) {
         return;
     }
 
+    const activeId = currentSelectedStation ? currentSelectedStation.stationuuid : null;
+
     stations.forEach(station => {
         const isFav = favoriteStations.includes(station.stationuuid);
+        const isPlaying = activeId === station.stationuuid;
         const card = document.createElement('div');
-        card.className = `station-card ${isFav ? 'is-fav' : ''}`;
+        card.className = `station-card${isFav ? ' is-fav' : ''}${isPlaying ? ' is-playing' : ''}`;
+        card.dataset.uuid = station.stationuuid;
 
         const info = document.createElement('div');
         info.className = 'card-info';
@@ -259,7 +366,7 @@ function buildCards(stations, append) {
         nameEl.textContent = (station.name || '').trim() || 'Untitled Station';
 
         const tagEl = document.createElement('p');
-        tagEl.textContent = station.tags ? station.tags.split(',').slice(0,3).join(', ') : 'Global Stream';
+        tagEl.textContent = station.tags ? station.tags.split(',').slice(0, 3).join(', ') : 'Global Stream';
 
         info.appendChild(nameEl);
         info.appendChild(tagEl);
@@ -267,23 +374,31 @@ function buildCards(stations, append) {
         const actions = document.createElement('div');
         actions.className = 'card-actions';
         actions.innerHTML = `
-            <button class="card-btn fav" title="Favorite"><i data-lucide="heart" ${isFav ? 'fill="#FF007F" stroke="#FF007F"' : ''}></i></button>
-            <button class="card-btn exclude" title="Exclude"><i data-lucide="eye-off"></i></button>
-            ${currentTab === 'recent' ? '<button class="card-btn remove-recent" title="Remove from Recent"><i data-lucide="trash-2"></i></button>' : ''}
+            <button type="button" class="card-btn fav" title="Favorite"><i data-lucide="heart" ${isFav ? 'fill="#E62E7B" stroke="#E62E7B"' : ''}></i></button>
+            <button type="button" class="card-btn exclude" title="Exclude"><i data-lucide="eye-off"></i></button>
+            ${currentTab === 'recent' ? '<button type="button" class="card-btn remove-recent" title="Remove from Recent"><i data-lucide="trash-2"></i></button>' : ''}
         `;
 
         card.appendChild(info);
         card.appendChild(actions);
 
         info.addEventListener('click', () => playStation(station));
-        
+
         card.querySelector('.fav').addEventListener('click', (e) => {
             e.stopPropagation();
             toggleFavorite(station.stationuuid);
-            if(currentTab === 'favorites') {
+            if (currentSelectedStation && currentSelectedStation.stationuuid === station.stationuuid) {
+                updatePlayerFavIcon();
+            }
+            if (currentTab === 'favorites') {
                 card.remove();
+                updateStationCount(stationsGrid.querySelectorAll('.station-card').length);
             } else {
-                renderStationsGrid(stations);
+                const nowFav = favoriteStations.includes(station.stationuuid);
+                card.classList.toggle('is-fav', nowFav);
+                const favBtn = card.querySelector('.fav');
+                favBtn.innerHTML = `<i data-lucide="heart" ${nowFav ? 'fill="#E62E7B" stroke="#E62E7B"' : ''}></i>`;
+                if (typeof lucide !== 'undefined') lucide.createIcons();
             }
         });
 
@@ -291,6 +406,7 @@ function buildCards(stations, append) {
             e.stopPropagation();
             excludeStation(station.stationuuid);
             card.remove();
+            updateStationCount(stationsGrid.querySelectorAll('.station-card').length);
         });
 
         const removeRecentBtn = card.querySelector('.remove-recent');
@@ -299,6 +415,12 @@ function buildCards(stations, append) {
                 e.stopPropagation();
                 removeFromRecent(station.stationuuid);
                 card.remove();
+                const remaining = stationsGrid.querySelectorAll('.station-card').length;
+                updateStationCount(remaining);
+                if (remaining === 0 && clearRecentBtn) {
+                    clearRecentBtn.classList.add('hidden');
+                    stationsGrid.innerHTML = '<div class="empty-state">No streams opened recently.</div>';
+                }
             });
         }
 
@@ -308,10 +430,9 @@ function buildCards(stations, append) {
 }
 
 function addToRecentHistory(station) {
-    // Prevent duplicate logs inside recent list
     recentStations = recentStations.filter(s => s.stationuuid !== station.stationuuid);
-    recentStations.unshift(station); // Add to head of line
-    if (recentStations.length > 30) recentStations.pop(); // Prevent heavy storage footprint
+    recentStations.unshift(station);
+    if (recentStations.length > 30) recentStations.pop();
     localStorage.setItem('radio_recents', JSON.stringify(recentStations));
 }
 
@@ -329,29 +450,30 @@ function playStation(station) {
     if (!audio || !playPauseBtn) return;
     currentSelectedStation = station;
     audio.src = station.url_resolved || station.url;
-    
+
     addToRecentHistory(station);
-    
+    syncPlayingCardHighlight();
+
     const pName = document.getElementById('player-name');
     const pLoc = document.getElementById('player-location');
-    if (pName) pName.textContent = station.name;
+    if (pName) pName.textContent = (station.name || '').trim() || 'Untitled Station';
     if (pLoc) pLoc.textContent = station.country || "Global Radio";
-    
+
     playPauseBtn.disabled = false;
     if (recoveryBtn) recoveryBtn.disabled = false;
     if (playerFavBtn) playerFavBtn.disabled = false;
-    
+
     updatePlayerFavIcon();
-    if (streamStatus) streamStatus.textContent = "Connecting...";
-    
+    setStreamStatus("Connecting", 'idle');
+
     audio.play()
-        .then(() => { 
-            if (streamStatus) streamStatus.textContent = "Playing"; 
-            updatesPlayIcon(true); 
+        .then(() => {
+            setStreamStatus("Playing", 'live');
+            updatesPlayIcon(true);
         })
-        .catch(() => { 
-            if (streamStatus) streamStatus.textContent = "Error"; 
-            updatesPlayIcon(false); 
+        .catch(() => {
+            setStreamStatus("Error", 'error');
+            updatesPlayIcon(false);
         });
 }
 
@@ -359,7 +481,7 @@ function updatesPlayIcon(isPlaying) {
     if (!playPauseBtn) return;
     playPauseBtn.innerHTML = isPlaying ? '<i data-lucide="pause" id="play-icon"></i>' : '<i data-lucide="play" id="play-icon"></i>';
     if (typeof lucide !== 'undefined') lucide.createIcons();
-    
+
     const visualizer = document.getElementById('visualizer');
     if (visualizer) {
         if (isPlaying) {
@@ -375,36 +497,36 @@ function updatesPlayIcon(isPlaying) {
 function updatePlayerFavIcon() {
     if (!currentSelectedStation || !playerFavBtn) return;
     const isFav = favoriteStations.includes(currentSelectedStation.stationuuid);
-    playerFavBtn.innerHTML = `<i data-lucide="heart" ${isFav ? 'fill="#FF007F" stroke="#FF007F"' : ''}></i>`;
+    playerFavBtn.innerHTML = `<i data-lucide="heart" ${isFav ? 'fill="#FF4D94" stroke="#FF4D94"' : ''}></i>`;
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
 function setupAudioListeners() {
     if (!playPauseBtn || !audio) return;
-    
+
     playPauseBtn.addEventListener('click', () => {
         if (audio.paused) {
-            if (streamStatus) streamStatus.textContent = "Connecting...";
+            setStreamStatus("Connecting", 'idle');
             audio.play()
-                .then(() => { 
-                    updatesPlayIcon(true); 
-                    if (streamStatus) streamStatus.textContent = "Playing"; 
+                .then(() => {
+                    updatesPlayIcon(true);
+                    setStreamStatus("Playing", 'live');
                 })
-                .catch(() => { 
-                    if (streamStatus) streamStatus.textContent = "Error"; 
+                .catch(() => {
+                    setStreamStatus("Error", 'error');
                     updatesPlayIcon(false);
                 });
         } else {
             audio.pause();
             updatesPlayIcon(false);
-            if (streamStatus) streamStatus.textContent = "Paused";
+            setStreamStatus("Paused", 'idle');
         }
     });
 
     if (recoveryBtn) {
         recoveryBtn.addEventListener('click', () => {
             if (!currentSelectedStation) return;
-            if (streamStatus) streamStatus.textContent = "Recovering...";
+            setStreamStatus("Recovering", 'idle');
             audio.pause();
             const baseSrc = currentSelectedStation.url_resolved || currentSelectedStation.url;
             audio.src = baseSrc + (baseSrc.includes('?') ? '&' : '?') + '_nocache=' + Date.now();
@@ -412,30 +534,66 @@ function setupAudioListeners() {
             audio.play()
                 .then(() => {
                     updatesPlayIcon(true);
-                    if (streamStatus) streamStatus.textContent = "Playing";
+                    setStreamStatus("Playing", 'live');
                 })
                 .catch(() => {
-                    if (streamStatus) streamStatus.textContent = "Recovery Failed";
+                    setStreamStatus("Failed", 'error');
                     updatesPlayIcon(false);
                 });
         });
     }
 
     if (volumeSlider) {
-        audio.volume = parseFloat(volumeSlider.value);
-        volumeSlider.addEventListener('input', (e) => { audio.volume = e.target.value; });
+        const initVol = parseFloat(volumeSlider.value);
+        audio.volume = initVol;
+        lastNonZeroVolume = initVol > 0 ? initVol : 0.8;
+        updateVolumeIcon(initVol);
+
+        volumeSlider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            audio.volume = val;
+            if (val > 0) lastNonZeroVolume = val;
+            updateVolumeIcon(val);
+        });
+    }
+
+    if (muteBtn && volumeSlider) {
+        muteBtn.addEventListener('click', () => {
+            if (audio.volume > 0.001) {
+                lastNonZeroVolume = audio.volume;
+                audio.volume = 0;
+                volumeSlider.value = "0";
+                updateVolumeIcon(0);
+            } else {
+                const restore = lastNonZeroVolume || 0.8;
+                audio.volume = restore;
+                volumeSlider.value = String(restore);
+                updateVolumeIcon(restore);
+            }
+        });
     }
 
     audio.addEventListener('error', () => {
-        if (streamStatus) streamStatus.textContent = "Stream Error";
+        setStreamStatus("Error", 'error');
         updatesPlayIcon(false);
     });
-    
+
     if (playerFavBtn) {
         playerFavBtn.addEventListener('click', () => {
             if (!currentSelectedStation) return;
             toggleFavorite(currentSelectedStation.stationuuid);
             updatePlayerFavIcon();
+            // Also sync visible card if present
+            const card = stationsGrid?.querySelector(`.station-card[data-uuid="${CSS.escape(currentSelectedStation.stationuuid)}"]`);
+            if (card) {
+                const nowFav = favoriteStations.includes(currentSelectedStation.stationuuid);
+                card.classList.toggle('is-fav', nowFav);
+                const favBtn = card.querySelector('.fav');
+                if (favBtn) {
+                    favBtn.innerHTML = `<i data-lucide="heart" ${nowFav ? 'fill="#E62E7B" stroke="#E62E7B"' : ''}></i>`;
+                    if (typeof lucide !== 'undefined') lucide.createIcons();
+                }
+            }
         });
     }
 }
@@ -456,19 +614,37 @@ function excludeStation(id) {
     }
 }
 
+function setActiveTab(tabName) {
+    currentTab = tabName;
+    document.querySelectorAll('.tab').forEach(t => {
+        const isTarget = t.id === `tab-${tabName}`;
+        t.classList.toggle('active', isTarget);
+        t.setAttribute('aria-selected', isTarget ? 'true' : 'false');
+    });
+    if (tabName !== 'recent' && clearRecentBtn) {
+        clearRecentBtn.classList.add('hidden');
+    }
+}
+
 function setupEventListeners() {
     if (countrySearch) countrySearch.addEventListener('input', renderCountriesList);
     if (stationSearch) {
         stationSearch.addEventListener('keypress', (e) => { if (e.key === 'Enter') searchStations(e.target.value); });
     }
 
-    // Genre Filter Event Listeners
+    if (themeToggleBtn) {
+        themeToggleBtn.addEventListener('click', () => {
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            applyTheme(isDark ? 'light' : 'dark');
+        });
+    }
+
     document.querySelectorAll('.genre-tag').forEach(tag => {
         tag.addEventListener('click', (e) => {
             const genre = e.currentTarget.dataset.genre;
             if (selectedGenre === genre) {
                 clearGenreSelection();
-                if (viewTitle) viewTitle.textContent = "Explore";
+                if (viewTitle) viewTitle.textContent = lastSelectedCountryName ? `Stations: ${lastSelectedCountryName}` : "All Stations";
                 renderStationsGrid(cachedCountryStations);
             } else {
                 clearGenreSelection();
@@ -489,26 +665,21 @@ function setupEventListeners() {
     const tFavs = document.getElementById('tab-favorites');
 
     if (tExplore) {
-        tExplore.addEventListener('click', (e) => {
-            currentTab = 'explore';
-            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-            e.currentTarget.classList.add('active');
-            if (clearRecentBtn) clearRecentBtn.classList.add('hidden');
-            if (viewTitle) viewTitle.textContent = lastSelectedCountryName ? `Stations: ${lastSelectedCountryName}` : "Explore";
+        tExplore.addEventListener('click', () => {
+            setActiveTab('explore');
+            if (viewTitle) viewTitle.textContent = lastSelectedCountryName ? `Stations: ${lastSelectedCountryName}` : "All Stations";
             renderStationsGrid(cachedCountryStations);
         });
     }
 
-    // RECENT TRACKED HISTORY DISPLAY ROUTER
     if (tRecent) {
-        tRecent.addEventListener('click', (e) => {
-            currentTab = 'recent';
-            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-            e.currentTarget.classList.add('active');
-            if (viewTitle) viewTitle.textContent = "Recently Played Streams";
-            
+        tRecent.addEventListener('click', () => {
+            setActiveTab('recent');
+            if (viewTitle) viewTitle.textContent = "Recently Played";
+
             if (recentStations.length === 0) {
                 if (clearRecentBtn) clearRecentBtn.classList.add('hidden');
+                updateStationCount(0);
                 if (stationsGrid) stationsGrid.innerHTML = '<div class="empty-state">No streams opened recently.</div>';
                 return;
             }
@@ -521,40 +692,42 @@ function setupEventListeners() {
         clearRecentBtn.addEventListener('click', () => {
             clearRecent();
             clearRecentBtn.classList.add('hidden');
+            updateStationCount(0);
             if (stationsGrid) stationsGrid.innerHTML = '<div class="empty-state">No streams opened recently.</div>';
-            if (viewTitle) viewTitle.textContent = "Recently Played Streams";
+            if (viewTitle) viewTitle.textContent = "Recently Played";
         });
     }
 
     if (tFavs) {
-        tFavs.addEventListener('click', async (e) => {
-            currentTab = 'favorites';
-            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-            e.currentTarget.classList.add('active');
-            if (clearRecentBtn) clearRecentBtn.classList.add('hidden');
+        tFavs.addEventListener('click', async () => {
+            setActiveTab('favorites');
             if (viewTitle) viewTitle.textContent = "Your Saved Favorites";
-            
+
             if (favoriteStations.length === 0) {
-                if (stationsGrid) stationsGrid.innerHTML = '<div class="empty-state">No favorites saved yet!</div>';
+                updateStationCount(0);
+                if (stationsGrid) stationsGrid.innerHTML = '<div class="empty-state">No favorites saved yet.</div>';
                 return;
             }
-            
-            if (stationsGrid) stationsGrid.innerHTML = '<div class="empty-state">Syncing favorites cloud index...</div>';
+
+            updateStationCount(0);
+            if (stationsGrid) stationsGrid.innerHTML = '<div class="empty-state">Loading favorites...</div>';
             try {
                 const response = await fetch(`${baseApiUrl}/stations/byuuid?uuids=${favoriteStations.join(',')}`);
                 const stations = await response.json();
                 renderStationsGrid(stations);
-            } catch(err) { if (stationsGrid) stationsGrid.innerHTML = '<div class="empty-state">Error syncing your storage cache.</div>'; }
+            } catch (err) {
+                if (stationsGrid) stationsGrid.innerHTML = '<div class="empty-state">Error loading saved favorites.</div>';
+            }
         });
     }
 
     document.querySelectorAll('#continent-list li').forEach(item => {
-        item.addEventListener('click', (e) => {
+        item.addEventListener('click', () => {
             document.querySelectorAll('#continent-list li').forEach(el => el.classList.remove('active'));
             item.classList.add('active');
             currentContinent = item.dataset.continent;
-            if (countrySearch) countrySearch.value = ''; 
-            renderCountriesList(); 
+            if (countrySearch) countrySearch.value = '';
+            renderCountriesList();
         });
     });
 
@@ -577,7 +750,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
     if (installBtn) installBtn.classList.remove('hidden');
 });
 
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('sw.js').catch(err => console.error('SW Error', err));
     });
