@@ -27,12 +27,19 @@ A modern, Windows 11-styled **Global Radio Streamer** with a warm pastel-and-sla
 - **System Tray Integration (Desktop)** – Closing the window minimizes to the Windows system tray so audio keeps playing; right-click the tray icon to Show or Quit.
 - **Offline-Ready PWA** – Includes bundled Lucide icons, `manifest.json`, and Service Worker (`sw.js`) for standalone browser installation.
 
-## Running on Windows (Portable — No Installation Required)
+## Running on Desktop
 
-1. Double-click **`Start World Radio.bat`** in this folder (automatically launches `release/World-Radio-Portable.exe` if built, or starts Electron locally), or run:
+### Windows 11 (Portable — No Installation Required)
+
+1. Download **`World-Radio-Portable.exe`** from [GitHub Releases](https://github.com/Vojislav77/world-radio/releases), or double-click **`Start World Radio.bat`** in this folder (automatically launches `release/World-Radio-Portable.exe` if built, or starts Electron locally).
+2. Or run from source:
    ```bash
    npm start
    ```
+
+### Linux (AppImage)
+
+Earlier Linux AppImage builds (`v0.3.0` and prior) remain available on the [GitHub Releases](https://github.com/Vojislav77/world-radio/releases) page with system-tray integration and Wayland desktop support.
 
 ## Building the Standalone Portable `.exe`
 
